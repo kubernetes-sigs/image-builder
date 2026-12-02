@@ -52,9 +52,10 @@
   ],
   "provisioners": [
     {
-      "elevated_password": "{{.WinRMPassword}}",
-      "elevated_user": "opc",
-      "script": "ansible/windows/ansible_winrm.ps1",
+      "elevated_password": "{{if (user `winrm_setup_script`)}}{{.WinRMPassword}}{{end}}",
+      "elevated_user": "{{if (user `winrm_setup_script`)}}opc{{end}}",
+      "inline": "{{if not (user `winrm_setup_script`)}}Get-Service WinRM{{end}}",
+      "script": "{{user `winrm_setup_script`}}",
       "type": "powershell"
     },
     {
@@ -146,6 +147,7 @@
     "vm_size": "",
     "windows_service_manager": null,
     "windows_updates_kbs": null,
+    "winrm_setup_script": "ansible/windows/ansible_winrm.ps1",
     "wire_server_users": ""
   }
 }
