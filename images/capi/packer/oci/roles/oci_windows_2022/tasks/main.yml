@@ -29,7 +29,7 @@
     insertafter: '^\[DEFAULT\]$'
     line: metadata_services=cloudbaseinit.metadata.services.oraclecloudservice.OracleCloudService
 
-- name: Leave Cloudbase-Init to its network trigger and kubelet to kubeadm
+- name: Leave Cloudbase-Init to its boot task and kubelet to kubeadm
   ansible.windows.win_service:
     name: '{{ item }}'
     start_mode: manual
@@ -37,13 +37,23 @@
     - cloudbase-init
     - kubelet
 
-- name: Read the Cloudbase-Init service triggers
-  ansible.windows.win_service_info:
-    name: cloudbase-init
-  register: cloudbase_service
-
-- name: Start Cloudbase-Init when Windows obtains its first IP address
-  ansible.windows.win_command: sc.exe triggerinfo cloudbase-init start/networkon
-  when: >-
-    cloudbase_service.services[0].triggers | selectattr('action', 'equalto', 'start_service')
-    | map(attribute='sub_type') | list != ['network_first_ip_arrival']
+- name: Start Oracle Cloudbase-Init when OCI instance metadata is reachable
+  community.windows.win_scheduled_task:
+    name: Start OCI Cloudbase-Init
+    username: SYSTEM
+    logon_type: service_account
+    triggers:
+      - type: boot
+    actions:
+      - path: powershell.exe
+        arguments: >-
+          -NoProfile -NonInteractive -Command
+          "while ($true) {
+            try {
+              $id = Invoke-RestMethod -UseBasicParsing -TimeoutSec 5 -ErrorAction Stop -Headers @{Authorization='Bearer Oracle'} -Uri 'http://169.254.169.254/opc/v2/instance/id';
+              if (([string]$id).Trim([char]34) -like 'ocid1.instance.*') { break }
+            } catch [Net.WebException] {}
+            Start-Sleep -Seconds 5
+          }
+          Start-Service cloudbase-init -ErrorAction Stop"
+    execution_time_limit: PT0S
