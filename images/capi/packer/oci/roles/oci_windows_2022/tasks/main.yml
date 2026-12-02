@@ -1,0 +1,49 @@
+---
+- name: Leave Cloudbase-Init to the Windows service after specialization
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $path = Join-Path $env:ProgramFiles 'Cloudbase Solutions\Cloudbase-Init\conf\Unattend.xml'
+      $xml = [xml]::new()
+      $xml.PreserveWhitespace = $true
+      $xml.Load($path)
+      $ns = [System.Xml.XmlNamespaceManager]::new($xml.NameTable)
+      $ns.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
+      $commands = $xml.SelectNodes(
+          '/u:unattend/u:settings[@pass="specialize"]/u:component[@name="Microsoft-Windows-Deployment"]/u:RunSynchronous/u:RunSynchronousCommand[contains(u:Path, "cloudbase-init-unattend.conf")]', $ns)
+      $Ansible.Changed = $commands.Count -gt 0
+      foreach ($command in $commands) {
+          $node = $command
+          do {
+              $parent = $node.ParentNode
+              [void]$parent.RemoveChild($node)
+              $node = $parent
+          } while ($node -ne $xml.DocumentElement -and !$node.SelectSingleNode('*'))
+      }
+      if ($Ansible.Changed) { $xml.Save($path) }
+
+- name: Use the Oracle IMDSv2 provider supplied by the platform image
+  community.windows.win_lineinfile:
+    path: '{{ programfiles.stdout | trim }}\Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init.conf'
+    regex: '^\s*metadata_services\s*='
+    insertafter: '^\[DEFAULT\]$'
+    line: metadata_services=cloudbaseinit.metadata.services.oraclecloudservice.OracleCloudService
+
+- name: Leave Cloudbase-Init to its network trigger and kubelet to kubeadm
+  ansible.windows.win_service:
+    name: '{{ item }}'
+    start_mode: manual
+  loop:
+    - cloudbase-init
+    - kubelet
+
+- name: Read the Cloudbase-Init service triggers
+  ansible.windows.win_service_info:
+    name: cloudbase-init
+  register: cloudbase_service
+
+- name: Start Cloudbase-Init when Windows obtains its first IP address
+  ansible.windows.win_command: sc.exe triggerinfo cloudbase-init start/networkon
+  when: >-
+    cloudbase_service.services[0].triggers | selectattr('action', 'equalto', 'start_service')
+    | map(attribute='sub_type') | list != ['network_first_ip_arrival']
