@@ -106,8 +106,8 @@ repositories. Private-repository builds still synchronize that package normally.
 
 #### Photon 5 deprecated packages
 
-Photon 5 repository snapshots omit deprecated packages such as `rng-tools`,
-`unzip` and `python3-netifaces`, so Photon 5 images no longer install them.
+Photon 5 repository snapshots omit `bridge-utils`, `rng-tools`, `unzip` and
+`python3-netifaces`. Neither the Photon 5 kickstart nor setup requests them.
 Newer `tdnf` versions report installed packages missing from the snapshot as
 disabled, so setup lets `tdnf distro-sync` erase those left over from the GA ISO.
 Photon 4 images still include these packages.

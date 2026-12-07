@@ -192,6 +192,20 @@ class PhotonPackageTests(unittest.TestCase):
             repo_config(repo_id, path, True, snapshot)
         )
 
+    def use_current_snapshot(self):
+        # Photon snapshot lists pin the cumulative repo to NAME=VERSION-RELEASE.
+        packages = subprocess.check_output(
+            ["rpm", "-qp", "--qf", "%{NAME}=%{VERSION}-%{RELEASE}\n",
+             *map(str, self.current.glob("*.rpm"))],
+            text=True,
+        ).splitlines()
+        snapshot = pathlib.Path(self.work.name) / "snapshot.list"
+        snapshot.write_text("".join(
+            f"{package}\n" for package in packages
+            if package.split("=")[0] not in DEPRECATED
+        ))
+        self.use_repo(self.current, snapshot=snapshot)
+
     def tdnf(self, *args, check=True):
         result = subprocess.run(
             [
@@ -272,7 +286,7 @@ class PhotonPackageTests(unittest.TestCase):
         self.run_setup_packages("5")
 
     def test_current_photon_5_kickstart_and_setup_are_compatible(self):
-        self.use_repo(self.current)
+        self.use_current_snapshot()
         self.bootstrap("5")
         self.run_setup_packages("5")
         self.assertNotIn("net-tools", self.installed())
@@ -282,18 +296,7 @@ class PhotonPackageTests(unittest.TestCase):
             self.skipTest("tdnf snapshots require tdnf 3.6.1 or later")
         self.bootstrap("5")
         self.tdnf("install", "-y", *DEPRECATED)
-        # Photon snapshot lists pin the cumulative repo to NAME=VERSION-RELEASE.
-        packages = subprocess.check_output(
-            ["rpm", "-qp", "--qf", "%{NAME}=%{VERSION}-%{RELEASE}\n",
-             *map(str, self.current.glob("*.rpm"))],
-            text=True,
-        ).splitlines()
-        snapshot = pathlib.Path(self.work.name) / "snapshot.list"
-        snapshot.write_text("".join(
-            f"{package}\n" for package in packages
-            if package.split("=")[0] not in DEPRECATED
-        ))
-        self.use_repo(self.current, snapshot=snapshot)
+        self.use_current_snapshot()
 
         self.run_setup_packages("5")
         self.assertFalse(DEPRECATED & self.installed())
