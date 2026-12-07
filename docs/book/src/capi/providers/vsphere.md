@@ -104,15 +104,35 @@ For public Photon 5 builds, setup updates `photon-repos` separately and excludes
 it from `distro-sync`, which can otherwise downgrade it and disable the
 repositories. Private-repository builds still synchronize that package normally.
 
+#### Photon 5 deprecated packages
+
+Photon 5 repository snapshots omit deprecated packages such as `rng-tools`,
+`unzip` and `python3-netifaces`, so Photon 5 images no longer install them.
+Newer `tdnf` versions report installed packages missing from the snapshot as
+disabled, so setup lets `tdnf distro-sync` erase those left over from the GA ISO.
+Photon 4 images still include these packages.
+
 The package regression tests use real `tdnf` transactions against local fixture
-RPM repositories, including the old bootstrap dependencies, new conflicts and
-repository-package configuration rewrites.
+RPM repositories, including the old bootstrap dependencies, new conflicts,
+repository-package configuration rewrites and snapshots without deprecated
+packages.
 Run them without a hypervisor from the repository root:
 
 ```bash
 podman run --rm -v "$PWD:/workspace:ro" -w /workspace/images/capi \
   -e IB_VERSION=photon-package-tests docker.io/library/photon:5.0-GA \
   sh -c 'tdnf install -y --disablerepo="*" --enablerepo=photon-release \
+    rpm-build createrepo_c python3-PyYAML python3-jinja2 make openssh-clients grep diffutils \
+    && make test-photon-packages'
+```
+
+The GA ISO's `tdnf` doesn't support snapshots, so that run skips the snapshot
+test. Run it with the current Photon 5 image as well:
+
+```bash
+podman run --rm -v "$PWD:/workspace:ro" -w /workspace/images/capi \
+  -e IB_VERSION=photon-package-tests docker.io/library/photon:5.0 \
+  sh -c 'tdnf install -y \
     rpm-build createrepo_c python3-PyYAML python3-jinja2 make openssh-clients grep diffutils \
     && make test-photon-packages'
 ```

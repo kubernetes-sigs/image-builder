@@ -18,6 +18,7 @@
 
 import json
 import pathlib
+import re
 import shlex
 import shutil
 import subprocess
@@ -30,13 +31,18 @@ import yaml
 
 ROOT = pathlib.Path(__file__).resolve().parents[1]
 BOOTSTRAP = {"cloud-init", "open-vm-tools", "openssh-server", "python3", "sudo"}
+# Photon 5 snapshots omit these packages from subrelease 91 onward.
+DEPRECATED = {"bridge-utils", "python3-netifaces", "rng-tools", "unzip"}
 
 
-def repo_config(repo_id, path, enabled):
-    return (
+def repo_config(repo_id, path, enabled, snapshot=None):
+    config = (
         f"[{repo_id}]\nname=Photon fixture\nbaseurl={path.as_uri()}\n"
         f"enabled={int(enabled)}\ngpgcheck=0\n"
     )
+    if snapshot:
+        config += f"snapshot={snapshot.as_uri()}\n"
+    return config
 
 
 class PhotonPackageTests(unittest.TestCase):
@@ -52,6 +58,10 @@ class PhotonPackageTests(unittest.TestCase):
             ["grep", "--fixed-strings", "--version"],
             check=True, stdout=subprocess.DEVNULL,
         )
+        version = subprocess.check_output(["tdnf", "--version"], text=True)
+        cls.tdnf_version = tuple(
+            int(part) for part in re.search(r"\d+\.\d+\.\d+", version)[0].split(".")
+        )
         cls.scratch = tempfile.TemporaryDirectory(prefix="image-builder-photon-")
         cls.addClassCleanup(cls.scratch.cleanup)
         cls.root = pathlib.Path(cls.scratch.name)
@@ -62,13 +72,21 @@ class PhotonPackageTests(unittest.TestCase):
         cls.tasks = yaml.safe_load(
             (ROOT / "ansible/roles/setup/tasks/photon.yml").read_text()
         )
+        cls.provider_tasks = [
+            task for task in yaml.safe_load(
+                (ROOT / "ansible/roles/providers/tasks/vmware-photon.yml").read_text()
+            )
+            if task.get("ansible.builtin.command", "").startswith("tdnf ")
+        ]
         cls.kickstarts = {
             version: json.loads(
                 (ROOT / f"packer/ova/linux/photon/http/{version}/ks.json.tmpl").read_text()
             )["packages"]
             for version in ("4", "5")
         }
-        names = BOOTSTRAP | {"alternatives", "photon-repos", "repo-probe", "toybox"}
+        names = BOOTSTRAP | DEPRECATED | {
+            "alternatives", "cloud-utils", "photon-repos", "repo-probe", "toybox"
+        }
         for version in ("4", "5"):
             names.update(cls.kickstarts[version])
             names.update(cls.defaults[f"photon_{version}_rpms"])
@@ -169,9 +187,9 @@ class PhotonPackageTests(unittest.TestCase):
         self.repos.mkdir()
         self.use_repo(self.legacy)
 
-    def use_repo(self, path, repo_id="photon"):
+    def use_repo(self, path, repo_id="photon", snapshot=None):
         (self.repos / f"{repo_id}.repo").write_text(
-            repo_config(repo_id, path, True)
+            repo_config(repo_id, path, True, snapshot)
         )
 
     def tdnf(self, *args, check=True):
@@ -216,25 +234,33 @@ class PhotonPackageTests(unittest.TestCase):
                 + self.defaults["common_virt_photon_rpms"]
             ),
         }
-        for task in self.tasks:
+        for task in self.tasks + self.provider_tasks:
             condition = task.get("when")
             if condition and not environment.compile_expression(condition)(**variables):
                 continue
             for key, value in task.get("ansible.builtin.set_fact", {}).items():
                 variables[key] = environment.from_string(value).render(**variables)
+            task_variables = {
+                **variables,
+                **{
+                    key: environment.from_string(value).render(**variables)
+                    for key, value in task.get("vars", {}).items()
+                },
+            }
             command = task.get("ansible.builtin.command")
             if command:
                 self.tdnf(*shlex.split(
-                    environment.from_string(command).render(**variables)
+                    environment.from_string(command).render(**task_variables)
                 )[1:])
                 self.assertLessEqual(
                     BOOTSTRAP, self.installed(),
                     f"Bootstrap packages were removed by {task['name']}",
                 )
-        expected = (
-            self.goss["common_photon_rpms"].keys()
-            | self.goss[f"photon_{version}_rpms"].keys()
-        )
+        photon = self.goss["photon"]
+        expected = {*photon["common-package"], *photon["ova"]["package"]}
+        for component in photon["ova"]["os_version"]:
+            if component["distro_version"] == version:
+                expected.update(component["package"])
         self.assertLessEqual(expected, self.installed())
 
     def test_ga_photon_5_migrates_without_removing_bootstrap_packages(self):
@@ -250,6 +276,27 @@ class PhotonPackageTests(unittest.TestCase):
         self.bootstrap("5")
         self.run_setup_packages("5")
         self.assertNotIn("net-tools", self.installed())
+
+    def test_photon_5_snapshot_erases_deprecated_packages(self):
+        if self.tdnf_version < (3, 6, 1):
+            self.skipTest("tdnf snapshots require tdnf 3.6.1 or later")
+        self.bootstrap("5")
+        self.tdnf("install", "-y", *DEPRECATED)
+        # Photon snapshot lists pin the cumulative repo to NAME=VERSION-RELEASE.
+        packages = subprocess.check_output(
+            ["rpm", "-qp", "--qf", "%{NAME}=%{VERSION}-%{RELEASE}\n",
+             *map(str, self.current.glob("*.rpm"))],
+            text=True,
+        ).splitlines()
+        snapshot = pathlib.Path(self.work.name) / "snapshot.list"
+        snapshot.write_text("".join(
+            f"{package}\n" for package in packages
+            if package.split("=")[0] not in DEPRECATED
+        ))
+        self.use_repo(self.current, snapshot=snapshot)
+
+        self.run_setup_packages("5")
+        self.assertFalse(DEPRECATED & self.installed())
 
     def test_photon_4_keeps_net_tools_and_needs_no_hostname_package(self):
         self.bootstrap("4")

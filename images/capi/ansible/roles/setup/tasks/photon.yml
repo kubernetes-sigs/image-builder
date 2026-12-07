@@ -51,9 +51,12 @@
 
 # Keep Photon 5's explicitly refreshed public repo package: the default repo
 # can offer an older build that disables the repositories on replacement.
+# Photon 5 snapshots omit deprecated packages, which tdnf reports as disabled;
+# erase them rather than failing the sync.
 - name: Perform a tdnf distro-sync
   ansible.builtin.command: >-
     tdnf distro-sync -y --refresh
+    {{ '--allowerasing' if ansible_facts['distribution_major_version'] == '5' else '' }}
     {{ '--exclude=photon-repos'
        if ansible_facts['distribution_major_version'] == '5'
          and not (disable_public_repos | default(false, true) | bool)
