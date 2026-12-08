@@ -12,10 +12,6 @@ service:
   conntrackd:
     enabled: false
     running: false
-  {{if and (eq .Vars.OS "azurelinux") (eq .Vars.OS_VERSION "4") (eq .Vars.kubernetes_source_type "pkg")}}
-  iptables:
-    enabled: true
-  {{end}}
   auditd:
     enabled: true
     running: true
