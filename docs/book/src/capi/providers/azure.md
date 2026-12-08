@@ -36,6 +36,9 @@ make build-azure-sig-ubuntu-2204
 make build-azure-sig-ubuntu-2204-gen2
 ```
 
+Azure Linux 4 is available as Gen2 only. Run `make build-azure-sig-azurelinux-4-gen2`
+to build from the `microsoftazurelinux:azurelinux-4:4:latest` x64 Marketplace image.
+
 The `pull-azure-sigs` presubmit temporarily excludes Flatcar Generation 1 and
 Generation 2 builds because the CI subscription fails Azure Marketplace
 eligibility checks. See [kubernetes-sigs/image-builder#2166](https://github.com/kubernetes-sigs/image-builder/issues/2166).
