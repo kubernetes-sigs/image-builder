@@ -101,6 +101,33 @@ class MatrixTests(unittest.TestCase):
         self.assertEqual(errors.getvalue(), "ERROR: invalid rev\n")
         write.assert_not_called()
 
+    def test_workflow_skips_early_verify_for_dependabot_commits(self):
+        workflow = matrix.yq_json(
+            matrix.REPO_ROOT / ".github/workflows/update-kubernetes-version-matrix.yaml",
+            ".",
+        )
+        self.assertEqual(
+            workflow["permissions"],
+            {"contents": "read", "pull-requests": "read"},
+        )
+
+        verify_job = workflow["jobs"]["verify-kubernetes-version-matrix"]
+        self.assertNotIn("permissions", verify_job)
+        self.assertEqual(
+            verify_job["if"],
+            "github.event_name == 'pull_request' && github.actor != 'dependabot[bot]'",
+        )
+
+        update_job = workflow["jobs"]["update-kubernetes-version-matrix"]
+        self.assertEqual(update_job["permissions"], {"contents": "write"})
+        self.assertIn("github.event_name == 'pull_request_target'", update_job["if"])
+        self.assertIn("github.actor == 'dependabot[bot]'", update_job["if"])
+        update_runs = "\n".join(
+            step.get("run", "") for step in update_job["steps"]
+        )
+        self.assertIn("sync-tracking --write", update_runs)
+        self.assertIn("kubernetes-version-matrix.py verify", update_runs)
+
 
 if __name__ == "__main__":
     unittest.main()
