@@ -144,6 +144,13 @@ command:
     timeout: 0
 {{end}}
 {{if eq .Vars.kubernetes_source_type "pkg"}}
+{{if and (eq .Vars.OS "azurelinux") (eq .Vars.OS_VERSION "4")}}
+  systemctl is-enabled iptables.service:
+    exit-status: 0
+    stdout: ["/^enabled$/"]
+    stderr: []
+    timeout: 0
+{{end}}
 {{if eq .Vars.kubernetes_cni_source_type "pkg"}}
   crictl images | grep -v 'IMAGE ID' | awk '{print $1}' | awk -F'/' '{print $NF}' | sed 's/-{{ .Vars.arch }}//g' | sort:
     exit-status: 0

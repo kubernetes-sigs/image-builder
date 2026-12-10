@@ -133,8 +133,8 @@ case ${SIG_TARGET} in
   ubuntu-2604-cvm)
     create_image_definition ${SIG_TARGET} "26_04-lts-cvm" "V2" "Linux" ${SECURITY_TYPE_CVM_SUPPORTED_FEATURE}
   ;;
-  azurelinux-3-gen2)
-    create_image_definition ${SIG_TARGET} "azurelinux-3-gen2" "V2" "Linux"
+  azurelinux-3-gen2|azurelinux-4-gen2)
+    create_image_definition "${SIG_TARGET}" "${SIG_TARGET}" "V2" "Linux"
   ;;
   flatcar-gen2)
     SKU="flatcar-${FLATCAR_CHANNEL}-${FLATCAR_VERSION}-gen2"
