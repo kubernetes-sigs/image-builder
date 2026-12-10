@@ -63,11 +63,7 @@ SIG_TARGET=$1
 # Create a shared image gallery image definition if it does not exist
 create_image_definition() {
   if ! az sig image-definition show --gallery-name ${GALLERY_NAME} --gallery-image-definition ${SIG_IMAGE_DEFINITION:-capi-${SIG_SKU:-$1}} --resource-group ${RESOURCE_GROUP_NAME} -o none 2>/dev/null; then
-
-    local FEATURES=("$DISK_CONTROLLER_TYPES_FEATURE")
-    if [[ -n "$5" ]]; then
-      FEATURES+=("$5")
-    fi
+    local features="$DISK_CONTROLLER_TYPES_FEATURE ${5:-}" # features are space-separated
 
     az sig image-definition create \
       --resource-group ${RESOURCE_GROUP_NAME} \
@@ -78,7 +74,7 @@ create_image_definition() {
       --sku ${SIG_SKU:-$2} \
       --hyper-v-generation ${3} \
       --os-type ${4} \
-      --features "${FEATURES[@]}"
+      --features "${features}"
   fi
 }
 
