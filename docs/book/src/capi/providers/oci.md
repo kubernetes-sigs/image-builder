@@ -84,10 +84,8 @@ is defined in images/capi/packer/config/containerd.json.
 
 ### Building a Windows image
 
-> NOTE: In order to use Windows with CAPI a Baremetal instance is required. This means a Baremetal instance is required for
-> building the image as well. The OCIDs for the 2019 Datacenter edition of Windows can be found in their documentation:
->
-> - [Windows server 2019](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/)
+> For Windows Server 2019, follow the bare metal build example below. See the
+> [OCI Windows Server 2019 image documentation](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/).
 
 > NOTE: It is important to make sure the shape used at image build time is used when launching an instance.
 >
@@ -109,7 +107,20 @@ password failed to be updated.
   This is required in order for WinRM to access the instance building the image. Once the build process is complete
   the password will be deleted along with the fil so the password isn't stored long term in a cleartext file.
 
-#### Build a Windows based image
+#### Build a Windows Server 2022 VM image
+
+Set `base_image_ocid` to an Oracle-provided Windows Server 2022 Standard VM platform image.
+The recipe uses the Cloudbase-Init installation and OCI IMDSv2 metadata provider
+that Oracle ships with the platform image. Pass additional Ansible variables
+through `ansible_user_vars` to keep the recipe's startup role.
+
+Run this command from `images/capi` with your OCI settings.
+
+```bash
+PACKER_VAR_FILES=oci.json make build-oci-windows-2022
+```
+
+#### Build a Windows Server 2019 image
 
 The following example JSON would use the [Windows Server 2019 Datacenter Edition BM E4 image in the us-ashburn-1 region](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/).
 
