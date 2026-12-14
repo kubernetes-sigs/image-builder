@@ -115,8 +115,7 @@ target VM shape.
 
 The recipe uses the Cloudbase-Init installation and OCI IMDSv2 metadata provider
 that Oracle ships with the platform image. Leave `cloudbase_init_url` empty.
-Use `custom_role_names` for additional roles. The recipe reserves
-`node_custom_roles_post` for its startup role.
+The OCI startup role runs after any `node_custom_roles_post` roles.
 
 On boot, a scheduled task waits for OCI metadata before starting Cloudbase-Init.
 The task logs to `Cloudbase Solutions\Cloudbase-Init\log\oci-startup.log` under
