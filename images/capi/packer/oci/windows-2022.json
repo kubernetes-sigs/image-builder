@@ -1,7 +1,8 @@
 {
-  "ansible_extra_vars": "node_custom_roles_post=../../packer/oci/roles/oci_windows_2022",
   "build_name": "windows-2022",
   "cloudbase_init_url": "",
+  "oci_ansible_extra_vars": "node_custom_roles_post=../../packer/oci/roles/oci_windows_2022",
+  "oci_sysprep_args": "-PrepareCloudbaseInit",
   "operating_system": "Windows",
   "operating_system_version": "Server 2022 Standard",
   "runtime": "containerd",

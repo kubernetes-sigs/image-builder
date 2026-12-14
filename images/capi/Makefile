@@ -660,14 +660,20 @@ $(RAW_VALIDATE_TARGETS): deps-raw set-ssh-password
 	$(PACKER) validate $(PACKER_NODE_FLAGS) -var-file="$(abspath packer/raw/$(subst validate-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) packer/raw/packer.json
 
 .PHONY: $(OCI_BUILD_TARGETS)
-$(OCI_BUILD_TARGETS): deps-oci
-	$(if $(findstring windows,$@),./packer/oci/scripts/set_bootstrap.sh,)
-	$(PACKER) build $(if $(findstring windows,$@),$(PACKER_WINDOWS_NODE_FLAGS),$(PACKER_NODE_FLAGS)) -var-file="$(abspath packer/oci/$(subst build-oci-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) packer/oci/packer$(findstring -windows,$@).json
-	$(if $(findstring windows,$@),./packer/oci/scripts/unset_bootstrap.sh,)
+$(filter-out build-oci-windows-%,$(OCI_BUILD_TARGETS)): deps-oci
+	$(PACKER) build $(PACKER_NODE_FLAGS) -var-file="$(abspath packer/oci/$(subst build-oci-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) packer/oci/packer.json
+
+$(filter build-oci-windows-%,$(OCI_BUILD_TARGETS)): deps-oci
+	@set -e; bootstrap=$$(mktemp); trap 'rm -f "$$bootstrap"' EXIT; \
+	./packer/oci/scripts/set_bootstrap.sh "$$bootstrap"; \
+	$(PACKER) build $(PACKER_WINDOWS_NODE_FLAGS) -var-file="$(abspath packer/oci/$(subst build-oci-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) -var "oci_user_data_file=$$bootstrap" packer/oci/packer-windows.json
 
 .PHONY: $(OCI_VALIDATE_TARGETS)
-$(OCI_VALIDATE_TARGETS): deps-oci
+$(filter-out validate-oci-windows-%,$(OCI_VALIDATE_TARGETS)): deps-oci
 	$(PACKER) validate $(PACKER_NODE_FLAGS) -var-file="$(abspath packer/oci/$(subst validate-oci-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) packer/oci/packer.json
+
+$(filter validate-oci-windows-%,$(OCI_VALIDATE_TARGETS)): deps-oci
+	$(PACKER) validate $(PACKER_WINDOWS_NODE_FLAGS) -var-file="$(abspath packer/oci/$(subst validate-oci-,,$@).json)" $(ABSOLUTE_PACKER_VAR_FILES) -var 'oci_user_data_file=packer/oci/scripts/winrm_bootstrap_template.txt' -var 'opc_user_password=validate-only' packer/oci/packer-windows.json
 
 .PHONY: $(OSC_BUILD_TARGETS)
 $(OSC_BUILD_TARGETS): deps-osc

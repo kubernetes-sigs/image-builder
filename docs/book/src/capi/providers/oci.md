@@ -103,16 +103,25 @@ is defined in images/capi/packer/config/containerd.json.
 If the password doesn't comply WinRM will fail to connect to the instance since the
 password failed to be updated.
 
-> NOTE: The `OPC_USER_PASSWORD` will be set in the `winrm_bootstrap.txt` file temporarily, while building the image.
-  This is required in order for WinRM to access the instance building the image. Once the build process is complete
-  the password will be deleted along with the fil so the password isn't stored long term in a cleartext file.
+The Windows build writes the WinRM password to a private temporary file and
+removes the file when Packer exits. Validation uses the checked-in bootstrap
+template and does not need the password.
 
-#### Build a Windows Server 2022 VM image
+#### Build a Windows Server 2022 image
 
-Set `base_image_ocid` to an Oracle-provided Windows Server 2022 Standard VM platform image.
+This recipe has been tested on OCI virtual machines (VMs). Set `base_image_ocid`
+to an Oracle-provided Windows Server 2022 Standard platform image for your
+target VM shape.
+
 The recipe uses the Cloudbase-Init installation and OCI IMDSv2 metadata provider
-that Oracle ships with the platform image. Pass additional Ansible variables
-through `ansible_user_vars` to keep the recipe's startup role.
+that Oracle ships with the platform image. Leave `cloudbase_init_url` empty.
+Use `custom_role_names` for additional roles. The recipe reserves
+`node_custom_roles_post` for its startup role.
+
+On boot, a scheduled task waits for OCI metadata before starting Cloudbase-Init.
+The task logs to `Cloudbase Solutions\Cloudbase-Init\log\oci-startup.log` under
+Program Files. Restrict access to the image's WinRM HTTPS listener (TCP 5986)
+with OCI network security rules.
 
 Run this command from `images/capi` with your OCI settings.
 
