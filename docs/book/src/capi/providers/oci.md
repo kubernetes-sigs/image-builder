@@ -113,20 +113,44 @@ This recipe has been tested on OCI virtual machines (VMs). Set `base_image_ocid`
 to an Oracle-provided Windows Server 2022 Standard platform image for your
 target VM shape.
 
-The recipe uses the Cloudbase-Init installation and OCI IMDSv2 metadata provider
-that Oracle ships with the platform image. Leave `cloudbase_init_url` empty.
-The OCI startup role runs after any `node_custom_roles_post` roles.
-
-On boot, a scheduled task waits for OCI metadata before starting Cloudbase-Init.
-The task logs to `Cloudbase Solutions\Cloudbase-Init\log\oci-startup.log` under
-Program Files. Restrict access to the image's WinRM HTTPS listener (TCP 5986)
-with OCI network security rules.
+Leave `cloudbase_init_url` empty to keep the Cloudbase-Init installation that
+Oracle ships with the platform image. Restrict access to the image's WinRM
+HTTPS listener (TCP 5986) with OCI network security rules.
 
 Run this command from `images/capi` with your OCI settings.
 
 ```bash
 PACKER_VAR_FILES=oci.json make build-oci-windows-2022
 ```
+
+##### Start kubelet after a reboot
+
+The image sets the kubelet service to `Manual`. During `kubeadm join`, kubeadm
+starts kubelet for the current boot. The CAPOCI `windows-calico-vm` flavor
+configures kubelet to start after containerd is ready on subsequent boots.
+If you use another bootstrap method, configure equivalent startup behavior.
+
+##### Customize Cloudbase-Init
+
+The recipe skips the shared Ansible role that writes the Cloudbase-Init
+configuration. Packer accepts the following overrides, but the Windows Server
+2022 recipe ignores them.
+
+- `cloudbase_init_version`, `cloudbase_plugins`, and `cloudbase_plugins_unattend`
+- `cloudbase_metadata_services` and `cloudbase_metadata_services_unattend`
+- `cloudbase_logging_serial_port`, `cloudbase_real_time_clock_utc`, and
+  `netbios_host_name_compatibility`
+
+To change settings such as plugins or logging, edit
+`Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init.conf` under Program Files
+in a custom Ansible role. Pass the role through `ansible_user_vars` or
+`ansible_extra_vars`, for example `"ansible_user_vars": "node_custom_roles_post=my_role"`.
+The OCI startup role runs last and sets `metadata_services` to Oracle's
+`OracleCloudService` provider for IMDSv2.
+
+On boot, a scheduled task waits for OCI metadata before starting Cloudbase-Init.
+The task logs to `Cloudbase Solutions\Cloudbase-Init\log\oci-startup.log` under
+Program Files.
 
 #### Build a Windows Server 2019 image
 
