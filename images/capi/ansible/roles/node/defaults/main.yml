@@ -80,16 +80,17 @@ common_photon_rpms:
   - openssl-c_rehash
   - python3-pygobject
   - python3-pip
-  - rng-tools
   - socat
   - tar
-  - unzip
   - curl
 
+# Photon 5 has deprecated rng-tools and unzip.
 photon_4_rpms:
   - jq
   - logrotate
   - net-tools
+  - rng-tools
+  - unzip
 
 photon_5_rpms:
   - hostname

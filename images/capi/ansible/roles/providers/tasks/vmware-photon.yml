@@ -18,10 +18,13 @@
   register: install_alternatives
   changed_when: '"Nothing to do" not in install_alternatives.stderr'
 
+# Photon 5 has deprecated python3-netifaces, which its cloud-init doesn't need.
 - name: Install cloud-init and tools for VMware Photon OS
   ansible.builtin.command: tdnf install {{ packages }} -y
   vars:
-    packages: cloud-init cloud-utils python3-netifaces
+    packages: >-
+      cloud-init cloud-utils
+      {{ 'python3-netifaces' if ansible_facts['distribution_major_version'] == '4' else '' }}
 
 - name: Remove cloud-init /etc/cloud/cloud.cfg.d/99-disable-networking-config.cfg
   ansible.builtin.file:

@@ -74,15 +74,15 @@ common_photon_rpms: &common_photon_rpms
   ebtables:
   openssl-c_rehash:
   python3-pip:
-  rng-tools:
   socat:
   tar:
-  unzip:
 
 photon_4_rpms: &photon_4_rpms
   jq:
   logrotate:
   net-tools:
+  rng-tools:
+  unzip:
 
 photon_5_rpms: &photon_5_rpms
   cloud-init:
@@ -268,11 +268,11 @@ photon:
     package:
       open-vm-tools:
       cloud-utils:
-      python3-netifaces:
     os_version:
     - distro_version: "4"
       package:
         <<: *photon_4_rpms
+        python3-netifaces:
     - distro_version: "5"
       package:
         <<: *photon_5_rpms
