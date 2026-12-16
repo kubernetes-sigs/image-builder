@@ -22,7 +22,7 @@ set -o pipefail
 
 source hack/utils.sh
 
-_version="25.2.0"
+_version="25.2.1"
 
 # Change directories to the parent directory of the one in which this
 # script is located.

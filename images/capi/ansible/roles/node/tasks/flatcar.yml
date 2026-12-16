@@ -20,7 +20,7 @@
     owner: root
     group: root
     mode: '0755'
-  when: disable_flatcar_usb
+  when: disable_flatcar_usb | bool
 
 - name: Blacklist usb-storage module
   ansible.builtin.copy:
@@ -30,7 +30,7 @@
     owner: root
     group: root
     mode: '0644'
-  when: disable_flatcar_usb
+  when: disable_flatcar_usb | bool
 
 # sed is used here instead of the ansible.builtin.lineinfile module
 # because of the read-only filesystem on Flatcar in /etc.
