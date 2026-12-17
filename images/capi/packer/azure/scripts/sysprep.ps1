@@ -38,15 +38,21 @@ if( Test-Path $Env:SystemRoot\system32\Sysprep\unattend.xml ) {
   Remove-Item $Env:SystemRoot\system32\Sysprep\unattend.xml -Force
 }
 
-$unattendedXml = "$ENV:ProgramFiles\Cloudbase Solutions\Cloudbase-Init\conf\Unattend.xml"
-$FileExists = Test-Path $unattendedXml
-If ($FileExists -eq $True) {
-  # Use the Cloudbase-init provided unattend file during install
-  Write-Output "Using cloudbase-init unattend file for sysprep: $unattendedXml"
-  & $Env:SystemRoot\System32\Sysprep\Sysprep.exe /oobe /generalize /mode:vm /quit /quiet /unattend:$unattendedXml
-}else {
-  & $Env:SystemRoot\System32\Sysprep\Sysprep.exe /oobe /generalize /mode:vm /quit /quiet
+# Don't pass an answer file: Azure provisions generalized images with the one on
+# its provisioning ISO, which runs the Azure provisioning agent. The agent also
+# handles pre-provisioned VMs. Custom answer files aren't supported:
+# https://learn.microsoft.com/azure/virtual-machines/generalize
+# Remove the answer file and custom data cached when Azure provisioned this
+# build VM, so that new VMs can't pick them up instead of their own.
+Remove-Item -Path $Env:SystemRoot\Panther -Recurse -Force -ErrorAction SilentlyContinue
+Remove-Item -Path $Env:SystemDrive\AzureData -Recurse -Force -ErrorAction SilentlyContinue
+foreach ($cached in "$Env:SystemRoot\Panther\unattend.xml", "$Env:SystemDrive\AzureData\CustomData.bin") {
+  if (Test-Path $cached) {
+    Write-Error "Couldn't remove $cached"
+    exit 1
+  }
 }
+& $Env:SystemRoot\System32\Sysprep\Sysprep.exe /oobe /generalize /mode:vm /quit /quiet
 
 # Wait for the image to be reset
 while($true) {

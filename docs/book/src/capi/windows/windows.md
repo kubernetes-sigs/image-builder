@@ -43,6 +43,16 @@ If a connection to the Microsoft Updates server is not possible, you may use the
 Example:
 `"ssh_source_url": "https://github.com/PowerShell/Win32-OpenSSH/releases/download/V8.6.0.0p1-Beta/OpenSSH-Win64.zip"`
 
+## Azure provisioning
+
+Azure images are generalized without the Cloudbase-Init answer file, so Azure's provisioning agent provisions each VM the same way it does for Azure Marketplace images. This also lets Azure serve the VMs from its pool of pre-provisioned VMs. Azure sets the computer name and the admin account, using the user name and password from the VM's OS profile, saves the custom data to `C:\AzureData\CustomData.bin`, and reports the VM ready.
+
+When the agent finishes, it calls `C:\Windows\OEM\SetupComplete2.cmd`, which runs `StartCloudbaseInit.ps1` to start Cloudbase-Init. On a pre-provisioned VM, the agent registers the scheduled task `\Microsoft\AzureIaasReprovisioningTask`, which applies the VM's own settings after Azure hands the VM over, and the script waits until the agent deletes that task before it starts Cloudbase-Init. The script logs to `C:\Program Files\Cloudbase Solutions\Cloudbase-Init\log\StartCloudbaseInit.log`. Azure doesn't document the `SetupComplete2.cmd` hook or the task name, so the image build fails if the base image's agent no longer calls the hook or no longer uses that task name.
+
+Cloudbase-Init then only runs the MTU, ExtendVolumes and UserData plugins, using the `imagebuilder_azure.AzureCustomDataService` metadata service. This service reads the custom data from `C:\AzureData\CustomData.bin`, and the instance ID and hostname from the Azure Instance Metadata Service. It doesn't report provisioning status to Azure; the agent does. The image build fails if the Cloudbase-Init configuration enables the `AzureService` metadata service or the CreateUser, SetUserPassword, SetHostName or AzureGuestAgent plugins, because they would redo the agent's work. It also fails if Cloudbase-Init's Python can't load the `imagebuilder_azure` metadata service.
+
+Because the agent reports the VM ready before Cloudbase-Init processes the custom data, Azure finishes creating the VM before the node has joined the cluster.
+
 ## Using the Ansible Scripts directly
 
 Ansible doesn't run on directly on Windows (wsl works) but can used to configure a remote Windows host.  For faster development you can create a VM and run Ansible against the Windows VM directly without using Packer. This document gives the high level steps to use Ansible from Linux machines.

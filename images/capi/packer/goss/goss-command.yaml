@@ -386,6 +386,40 @@ command:
     stderr: []
     timeout: 30000
 
+  # The base image's SetupComplete.cmd runs the Azure provisioning agent, which then runs cloudbase-init.
+  Azure provisioning agent runs when Windows setup completes:
+    exec: powershell -command "[bool](Select-String -Quiet -SimpleMatch -Pattern 'OEM\SetupComplete.cmd' -Path $env:SystemRoot\Setup\Scripts\SetupComplete.cmd)"
+    exit-status: 0
+    stdout:
+    - "True"
+    timeout: 30000
+  Azure provisioning agent calls SetupComplete2.cmd:
+    exec: powershell -command "[bool](Select-String -Quiet -SimpleMatch -Pattern 'OEM\SetupComplete2.cmd' -Path $env:SystemRoot\OEM\SetupComplete.cmd)"
+    exit-status: 0
+    stdout:
+    - "True"
+    timeout: 30000
+  # StartCloudbaseInit.ps1 checks for this task to detect pre-provisioned VMs.
+  Azure provisioning agent uses the reprovisioning task that StartCloudbaseInit.ps1 checks for:
+    exec: powershell -command "[bool](Select-String -Quiet -SimpleMatch -Pattern '\Microsoft\AzureIaasReprovisioningTask' -Path $env:SystemRoot\OEM\Unattend.wsf)"
+    exit-status: 0
+    stdout:
+    - "True"
+    timeout: 30000
+  cloudbase-init leaves provisioning to the Azure provisioning agent:
+    exec: powershell -command "[bool](Select-String -Quiet -Pattern '^(plugins|metadata_services)=.*(AzureGuestAgentPlugin|CreateUserPlugin|SetUserPasswordPlugin|SetHostNamePlugin|azureservice)' -Path 'C:\Program Files\Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init.conf')"
+    exit-status: 0
+    stdout:
+    - "False"
+    timeout: 30000
+  # CI doesn't boot these images, so load the metadata service the way cloudbase-init does to catch import errors.
+  cloudbase-init can load the Azure metadata service:
+    exec: powershell -command "& 'C:\Program Files\Cloudbase Solutions\Cloudbase-Init\Python\python.exe' -c 'import imagebuilder_azure as m; print(m.AzureCustomDataService().get_name())'"
+    exit-status: 0
+    stdout:
+    - AzureCustomDataService
+    timeout: 30000
+
   # this could be moved to place for other providers if they want to install it
   Key Vault gMSA binary is installed:
     exec: powershell -command "Test-Path -Path  C:\Windows\System32\CCGAKVPlugin.dll"
