@@ -18,7 +18,7 @@
       "subnet_ocid": "{{user `subnet_ocid`}}",
       "tenancy_ocid": "{{user `tenancy_ocid`}}",
       "type": "oracle-oci",
-      "user_data_file": "packer/oci/scripts/winrm_bootstrap.txt",
+      "user_data_file": "{{user `oci_user_data_file`}}",
       "user_ocid": "{{user `user_ocid`}}",
       "winrm_insecure": true,
       "winrm_password": "{{user `opc_user_password`}}",
@@ -52,9 +52,10 @@
   ],
   "provisioners": [
     {
-      "elevated_password": "{{.WinRMPassword}}",
-      "elevated_user": "opc",
-      "script": "ansible/windows/ansible_winrm.ps1",
+      "elevated_password": "{{if (user `winrm_setup_script`)}}{{.WinRMPassword}}{{end}}",
+      "elevated_user": "{{if (user `winrm_setup_script`)}}opc{{end}}",
+      "inline": "{{if not (user `winrm_setup_script`)}}Get-Service WinRM{{end}}",
+      "script": "{{user `winrm_setup_script`}}",
       "type": "powershell"
     },
     {
@@ -72,7 +73,7 @@
       ],
       "max_retries": 5,
       "pause_before": "15s",
-      "playbook_file": "ansible/windows/node_windows.yml",
+      "playbook_file": "{{user `ansible_playbook_file`}}",
       "type": "ansible",
       "use_proxy": false,
       "user": "opc"
@@ -106,7 +107,7 @@
       "elevated_password": "{{.WinRMPassword}}",
       "elevated_user": "opc",
       "inline": [
-        "C:\\Users\\opc\\sysprep.ps1"
+        "C:\\Users\\opc\\sysprep.ps1 {{user `oci_sysprep_args`}}"
       ],
       "type": "powershell"
     }
@@ -115,6 +116,7 @@
     "additional_debug_files": null,
     "ansible_common_vars": "",
     "ansible_extra_vars": "",
+    "ansible_playbook_file": "ansible/windows/node_windows.yml",
     "ansible_user_vars": "",
     "azure_extra_vars": "wire_server_users={{user `wire_server_users`}}",
     "build_name": null,
@@ -134,6 +136,8 @@
     "kubernetes_base_url": "https://dl.k8s.io/release/{{user `kubernetes_semver`}}/bin/windows/{{user `kubernetes_goarch`}}",
     "manifest_output": "manifest.json",
     "nssm_url": null,
+    "oci_sysprep_args": "",
+    "oci_user_data_file": "packer/oci/scripts/winrm_bootstrap.txt",
     "ocpus": "2",
     "opc_user_password": "{{env `OPC_USER_PASSWORD`}}",
     "prepull": null,
@@ -146,6 +150,7 @@
     "vm_size": "",
     "windows_service_manager": null,
     "windows_updates_kbs": null,
+    "winrm_setup_script": "ansible/windows/ansible_winrm.ps1",
     "wire_server_users": ""
   }
 }

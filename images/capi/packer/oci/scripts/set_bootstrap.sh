@@ -13,13 +13,11 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# This script overrides the 'opc' password set in the winrm_bootstrap.txt file
-# This script is assumed to be run from the make file hence the pathing to the winrm_bootstrap.txt
-
 set -o errexit
 set -o nounset
 set -o pipefail
 
-echo "Changing Password in winrm_bootstrap.txt"
+umask 077
+output=${1:-packer/oci/scripts/winrm_bootstrap.txt}
 
-sed "s/(\[adsi\].*/([adsi](\"WinNT:\/\/\"+\$opcUser.caption).replace(\"\\\\\",\"\/\")).SetPassword(\"$OPC_USER_PASSWORD\")/g" packer/oci/scripts/winrm_bootstrap_template.txt | tee packer/oci/scripts/winrm_bootstrap.txt >/dev/null
+sed "s/(\[adsi\].*/([adsi](\"WinNT:\/\/\"+\$opcUser.caption).replace(\"\\\\\",\"\/\")).SetPassword(\"$OPC_USER_PASSWORD\")/g" packer/oci/scripts/winrm_bootstrap_template.txt > "$output"

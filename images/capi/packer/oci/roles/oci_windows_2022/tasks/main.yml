@@ -1,0 +1,72 @@
+---
+- name: Require the Cloudbase-Init shipped with the OCI platform image
+  ansible.builtin.assert:
+    that:
+      - not (install_cloudbase_init | bool)
+    fail_msg: >-
+      The oci_windows_2022 role configures the Cloudbase-Init installation and
+      Oracle IMDSv2 metadata provider that Oracle ships with the platform image.
+      Leave cloudbase_init_url empty for this build.
+
+- name: Leave Cloudbase-Init to the Windows service after specialization
+  ansible.windows.win_powershell:
+    error_action: stop
+    script: |
+      $path = Join-Path $env:ProgramFiles 'Cloudbase Solutions\Cloudbase-Init\conf\Unattend.xml'
+      if (-not (Test-Path -Path $path)) {
+          throw "$path not found. Use an Oracle-provided Windows Server 2022 platform image as base_image_ocid."
+      }
+      $xml = [xml]::new()
+      $xml.PreserveWhitespace = $true
+      $xml.Load($path)
+      $ns = [System.Xml.XmlNamespaceManager]::new($xml.NameTable)
+      $ns.AddNamespace('u', 'urn:schemas-microsoft-com:unattend')
+      $commands = $xml.SelectNodes(
+          '/u:unattend/u:settings[@pass="specialize"]/u:component[@name="Microsoft-Windows-Deployment"]/u:RunSynchronous/u:RunSynchronousCommand[contains(u:Path, "cloudbase-init-unattend.conf")]', $ns)
+      $Ansible.Changed = $commands.Count -gt 0
+      foreach ($command in $commands) {
+          $node = $command
+          do {
+              $parent = $node.ParentNode
+              [void]$parent.RemoveChild($node)
+              $node = $parent
+          } while ($node -ne $xml.DocumentElement -and !$node.SelectSingleNode('*'))
+      }
+      if ($Ansible.Changed) { $xml.Save($path) }
+
+- name: Use the Oracle IMDSv2 provider supplied by the platform image
+  community.windows.win_lineinfile:
+    path: '{{ programfiles.stdout | trim }}\Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init.conf'
+    regex: '^\s*metadata_services\s*='
+    insertafter: '^\[DEFAULT\]$'
+    line: metadata_services=cloudbaseinit.metadata.services.oraclecloudservice.OracleCloudService
+
+- name: Leave Cloudbase-Init to its boot task and kubelet to kubeadm
+  ansible.windows.win_service:
+    name: '{{ item }}'
+    start_mode: manual
+  loop:
+    - cloudbase-init
+    - kubelet
+
+- name: Install the OCI boot script
+  ansible.windows.win_copy:
+    src: start-cloudbase-init.ps1
+    dest: '{{ programfiles.stdout | trim }}\Cloudbase Solutions\Cloudbase-Init\bin\start-cloudbase-init.ps1'
+
+# Created disabled so it does not start Cloudbase-Init on the build instance
+# when Packer restarts it. sysprep.ps1 enables it just before generalizing.
+- name: Start Oracle Cloudbase-Init when OCI instance metadata is reachable
+  community.windows.win_scheduled_task:
+    name: Start OCI Cloudbase-Init
+    enabled: false
+    username: SYSTEM
+    logon_type: service_account
+    triggers:
+      - type: boot
+    actions:
+      - path: powershell.exe
+        arguments: >-
+          -NoProfile -NonInteractive -ExecutionPolicy Bypass
+          -File "{{ programfiles.stdout | trim }}\Cloudbase Solutions\Cloudbase-Init\bin\start-cloudbase-init.ps1"
+    execution_time_limit: PT0S

@@ -1,7 +1,11 @@
 {
+  "ansible_playbook_file": "packer/oci/windows-2022.yml",
   "build_name": "windows-2022",
+  "cloudbase_init_url": "",
+  "oci_sysprep_args": "-PrepareCloudbaseInit",
   "operating_system": "Windows",
   "operating_system_version": "Server 2022 Standard",
   "runtime": "containerd",
-  "ssh_username": "opc"
+  "ssh_username": "opc",
+  "winrm_setup_script": ""
 }
