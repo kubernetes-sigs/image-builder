@@ -20,7 +20,7 @@
     option: Domains
     value: ~local
     mode: "0644"
-  when: leak_local_mdns_to_dns
+  when: leak_local_mdns_to_dns | bool
 
 - name: Leak mDNS to DNS (dhcp) (enable .local domain lookups)
   community.general.ini_file:
@@ -29,7 +29,7 @@
     option: Domains
     value: ~local
     mode: "0644"
-  when: leak_local_mdns_to_dns
+  when: leak_local_mdns_to_dns | bool
 
 - name: Double TCP small queue limit to be the same as Ubuntu
   ansible.posix.sysctl:
