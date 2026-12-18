@@ -12,6 +12,18 @@ file:
     - {{.}}
   {{end}}
 {{end}}
+{{$version := index .Vars "OS_VERSION"}}
+{{if and (eq .Vars.OS "azurelinux") (eq .Vars.kubernetes_source_type "pkg") (eq $version "3" "4")}}
+{{if eq $version "3"}}
+  /etc/systemd/scripts/ip4save:
+{{else}}
+  /etc/sysconfig/iptables:
+{{end}}
+    exists: true
+    filetype: file
+    contains:
+      - '--comment "Kubernetes API server"'
+{{end}}
 {{if or (eq .Vars.OS "ubuntu") (eq .Vars.OS "photon")}}
 {{if .Vars.node_custom_roles_pre | regexMatch ".*gpu.*"}}
   "/etc/modprobe.d/blocklist-nouveau.conf":

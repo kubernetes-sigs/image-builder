@@ -281,6 +281,11 @@ azurelinux:
   azure:
     package:
       open-vm-tools:
+    os_version:
+    - distro_version: "4"
+      package:
+        dnf-utils:
+        python3-libdnf5:
 rockylinux:
   common-package: *common_rpms
   amazon:

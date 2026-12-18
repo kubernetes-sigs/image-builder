@@ -29,9 +29,12 @@ dependencies:
     vars:
       rpms: "{{ common_rpms }}"
       debs: "{{ common_debs }}"
-    when: >
-      ansible_facts['architecture'] == "aarch64"
-        and ansible_facts['distribution'] not in ["VMware Photon OS", "Amazon"]
+    when:
+      - ansible_facts['architecture'] == "aarch64"
+      - &generic_setup_distribution >-
+        ansible_facts['distribution'] not in ["VMware Photon OS", "Amazon"]
+        and not (ansible_facts['distribution'] in ["Azure Linux", "Microsoft Azure Linux"]
+                 and (ansible_facts['distribution_major_version'] | int) >= 4)
 
   - role: setup
     vars:
@@ -45,12 +48,14 @@ dependencies:
       rpms: >-
         {{ ( common_rpms + rh8_rpms + lookup('vars', 'common_' + build_target + '_rpms') ) }}
       debs: "{{ common_debs +  lookup('vars', 'common_' + build_target + '_debs') }}"
-    when: >
-      ansible_facts['distribution'] not in ["VMware Photon OS", "Amazon"]
-        and ansible_facts['architecture'] != "aarch64"
-        and not packer_builder_type is search('qemu')
+    when:
+      - *generic_setup_distribution
+      - ansible_facts['architecture'] != "aarch64"
+      - not packer_builder_type is search('qemu')
 
   - role: setup
     vars:
-      rpms: "{{ common_rpms + azurelinux_rpms + lookup('vars', 'common_' + build_target + '_rpms') }}"
-    when: ansible_facts['distribution'] in ["Microsoft Azure Linux"]
+      rpms: >-
+        {{ common_rpms + (azurelinux4_rpms if (ansible_facts['distribution_major_version'] | int) >= 4 else azurelinux_rpms)
+          + lookup('vars', 'common_' + build_target + '_rpms') }}
+    when: ansible_facts['distribution'] in ["Azure Linux", "Microsoft Azure Linux"]
