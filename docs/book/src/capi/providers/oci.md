@@ -95,10 +95,8 @@ is defined in images/capi/packer/config/containerd.json.
 
 ### Building a Windows image
 
-> NOTE: In order to use Windows with CAPI a Baremetal instance is required. This means a Baremetal instance is required for
-> building the image as well. The OCIDs for the 2019 Datacenter edition of Windows can be found in their documentation:
->
-> - [Windows server 2019](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/)
+> For Windows Server 2019, follow the bare metal build example below. See the
+> [OCI Windows Server 2019 image documentation](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/).
 
 > NOTE: It is important to make sure the shape used at image build time is used when launching an instance.
 >
@@ -116,11 +114,56 @@ is defined in images/capi/packer/config/containerd.json.
 If the password doesn't comply WinRM will fail to connect to the instance since the
 password failed to be updated.
 
-> NOTE: The `OPC_USER_PASSWORD` will be set in the `winrm_bootstrap.txt` file temporarily, while building the image.
-  This is required in order for WinRM to access the instance building the image. Once the build process is complete
-  the password will be deleted along with the fil so the password isn't stored long term in a cleartext file.
+The Windows build writes the WinRM password to a private temporary file and
+removes the file when Packer exits. Validation uses the checked-in bootstrap
+template and does not need the password.
 
-#### Build a Windows based image
+#### Build a Windows Server 2022 image
+
+This recipe has been tested on OCI virtual machines (VMs). Set `base_image_ocid`
+to an Oracle-provided Windows Server 2022 Standard platform image for your
+target VM shape.
+
+Leave `cloudbase_init_url` empty to keep the Cloudbase-Init installation that
+Oracle ships with the platform image. Restrict access to the image's WinRM
+HTTPS listener (TCP 5986) with OCI network security rules.
+
+Run this command from `images/capi` with your OCI settings.
+
+```bash
+PACKER_VAR_FILES=oci.json make build-oci-windows-2022
+```
+
+##### Start kubelet after a reboot
+
+The image sets the kubelet service to `Manual`. During `kubeadm join`, kubeadm
+starts kubelet for the current boot. The CAPOCI `windows-calico-vm` flavor
+configures kubelet to start after containerd is ready on subsequent boots.
+If you use another bootstrap method, configure equivalent startup behavior.
+
+##### Customize Cloudbase-Init
+
+The recipe skips the shared Ansible role that writes the Cloudbase-Init
+configuration. Packer accepts the following overrides, but the Windows Server
+2022 recipe ignores them.
+
+- `cloudbase_init_version`, `cloudbase_plugins`, and `cloudbase_plugins_unattend`
+- `cloudbase_metadata_services` and `cloudbase_metadata_services_unattend`
+- `cloudbase_logging_serial_port`, `cloudbase_real_time_clock_utc`, and
+  `netbios_host_name_compatibility`
+
+To change settings such as plugins or logging, edit
+`Cloudbase Solutions\Cloudbase-Init\conf\cloudbase-init.conf` under Program Files
+in a custom Ansible role. Pass the role through `ansible_user_vars` or
+`ansible_extra_vars`, for example `"ansible_user_vars": "node_custom_roles_post=my_role"`.
+The OCI startup role runs last and sets `metadata_services` to Oracle's
+`OracleCloudService` provider for IMDSv2.
+
+On boot, a scheduled task waits for OCI metadata before starting Cloudbase-Init.
+The task logs to `Cloudbase Solutions\Cloudbase-Init\log\oci-startup.log` under
+Program Files.
+
+#### Build a Windows Server 2019 image
 
 The following example JSON would use the [Windows Server 2019 Datacenter Edition BM E4 image in the us-ashburn-1 region](https://docs.oracle.com/iaas/images/image/ffa1ec8d-694e-4df7-b5ec-3e8061a7ecdf/).
 

@@ -12,6 +12,27 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
+param([switch]$PrepareCloudbaseInit)
+
+if ($PrepareCloudbaseInit) {
+  $ErrorActionPreference = 'Stop'
+  $taskName = 'Start OCI Cloudbase-Init'
+  $task = Get-ScheduledTask -TaskName $taskName
+  if ($task.State -ne 'Disabled') { throw 'Cloudbase-Init boot task was enabled during the build' }
+  if ((Get-Service cloudbase-init).Status -ne 'Stopped') { throw 'Cloudbase-Init is running before sysprep' }
+
+  $logs = Join-Path $env:ProgramFiles 'Cloudbase Solutions\Cloudbase-Init\log'
+  Get-ChildItem -LiteralPath $logs -File | Remove-Item -Force
+  $state = 'HKLM:\SOFTWARE\Cloudbase Solutions\Cloudbase-Init'
+  if (Test-Path -LiteralPath $state) {
+    Get-ChildItem -LiteralPath $state | Where-Object PSChildName -Like 'ocid1.instance.*' | Remove-Item -Recurse -Force
+  }
+
+  $task | Enable-ScheduledTask | Out-Null
+  if ((Get-ScheduledTask -TaskName $taskName).State -ne 'Ready') { throw 'Cloudbase-Init boot task is not ready' }
+  Write-Output 'Verified Cloudbase-Init was stopped and enabled its boot task for the captured image'
+}
+
 if( Test-Path $Env:SystemRoot\system32\Sysprep\unattend.xml ) {
   Remove-Item $Env:SystemRoot\system32\Sysprep\unattend.xml -Force
 }
