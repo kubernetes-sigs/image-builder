@@ -58,6 +58,25 @@
     - { path: /etc/machine-id, state: touch, mode: "{{ machine_id_mode }}" }
   when: ansible_facts['os_family'] not in ["Flatcar"]
 
+# A dbus upgrade during the OS install can replace the usual symlink with a
+# regular file holding the build VM's ID, which systemd then reuses on first boot.
+- name: Check the D-Bus machine id
+  ansible.builtin.stat:
+    path: /var/lib/dbus/machine-id
+  register: sysprep_dbus_machine_id
+  when: ansible_facts['os_family'] not in ["Flatcar"]
+
+- name: Link the D-Bus machine id to /etc/machine-id
+  ansible.builtin.file:
+    state: link
+    src: /etc/machine-id
+    path: /var/lib/dbus/machine-id
+    force: true
+  when:
+    - ansible_facts['os_family'] not in ["Flatcar"]
+    - sysprep_dbus_machine_id.stat.exists
+    - not sysprep_dbus_machine_id.stat.islnk
+
 - name: Truncate hostname file
   ansible.builtin.file:
     state: "{{ item.state }}"

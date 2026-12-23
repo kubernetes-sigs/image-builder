@@ -10,6 +10,11 @@ command:
     stdout: []
     stderr: []
     timeout: 5000
+  sh -c 'test -L /var/lib/dbus/machine-id || test ! -s /var/lib/dbus/machine-id':
+    exit-status: 0
+    stdout: []
+    stderr: []
+    timeout: 5000
   test ! -e /var/lib/cloud/data/instance-id:
     exit-status: 0
     stdout: []
