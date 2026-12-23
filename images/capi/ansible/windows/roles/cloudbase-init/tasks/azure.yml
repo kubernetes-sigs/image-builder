@@ -1,0 +1,41 @@
+# Copyright 2026 The Kubernetes Authors.
+
+# Licensed under the Apache License, Version 2.0 (the "License");
+# you may not use this file except in compliance with the License.
+# You may obtain a copy of the License at
+
+# http://www.apache.org/licenses/LICENSE-2.0
+
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS,
+# WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
+# See the License for the specific language governing permissions and
+# limitations under the License.
+---
+# Azure images are generalized without the cloudbase-init answer file, so the
+# Azure provisioning agent provisions the VM, including pre-provisioned VMs.
+# Keep the base image's SetupComplete.cmd: it runs that agent, which then calls
+# SetupComplete2.cmd. cloudbase-init only processes the custom data, which the
+# agent saves to C:\AzureData\CustomData.bin.
+- name: Keep cloudbase-init from starting before Azure provisions the VM
+  ansible.windows.win_service:
+    name: cloudbase-init
+    start_mode: manual
+
+- name: Install the cloudbase-init metadata service for Azure-provisioned VMs
+  ansible.windows.win_copy:
+    src: imagebuilder_azure.py
+    dest: "{{ programfiles.stdout | trim }}\\Cloudbase Solutions\\Cloudbase-Init\\Python\\Lib\\site-packages\\imagebuilder_azure.py"
+
+- name: Install the script that starts cloudbase-init after Azure provisioning
+  ansible.windows.win_copy:
+    src: StartCloudbaseInit.ps1
+    dest: "{{ programfiles.stdout | trim }}\\Cloudbase Solutions\\Cloudbase-Init\\bin\\StartCloudbaseInit.ps1"
+
+- name: Start cloudbase-init when the Azure provisioning agent finishes
+  ansible.windows.win_copy:
+    dest: "{{ systemdrive.stdout | trim }}\\Windows\\OEM\\SetupComplete2.cmd"
+    content: |
+      @ECHO OFF
+      REM Called by %SystemRoot%\OEM\SetupComplete.cmd after the Azure provisioning agent runs.
+      powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%ProgramFiles%\Cloudbase Solutions\Cloudbase-Init\bin\StartCloudbaseInit.ps1"

@@ -51,3 +51,8 @@
   become: true
   become_method: ansible.builtin.runas
   become_user: System
+  when: not packer_builder_type.startswith('azure')
+
+- name: Start cloudbase-init after Azure provisioning
+  ansible.builtin.include_tasks: azure.yml
+  when: packer_builder_type.startswith('azure')
