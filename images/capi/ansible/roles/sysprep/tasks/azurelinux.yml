@@ -17,31 +17,30 @@
     last_log_mode: "0644"
     machine_id_mode: "0444"
 
-- name: Get installed packages
-  ansible.builtin.package_facts:
-
-- name: Create the package list
-  ansible.builtin.set_fact:
-    package_list: "{{ ansible_facts.packages.keys() | join(' ') }}"
-
 - name: Create tdnf locks directory
   ansible.builtin.file:
     path: /etc/tdnf/locks.d
     state: directory
     mode: "0755"
+  when: kubernetes_source_type == "pkg"
 
-- name: Lock installed packages in tdnf
+- name: Lock Kubernetes packages in tdnf
   ansible.builtin.copy:
     dest: /etc/tdnf/locks.d/image-builder.conf
-    content: "{{ ansible_facts.packages.keys() | join('\n') }}\n"
+    content: |
+      kubeadm
+      kubectl
+      kubelet
     mode: "0644"
+  when: kubernetes_source_type == "pkg"
 
-- name: Exclude packages from dnf upgrades
+- name: Exclude Kubernetes packages from dnf upgrades
   ansible.builtin.lineinfile:
     path: /etc/dnf/dnf.conf
     regexp: ^excludepkgs=
-    line: excludepkgs={{ package_list }}
+    line: excludepkgs=kubeadm,kubectl,kubelet
     insertafter: '^\[main\]$'
+  when: kubernetes_source_type == "pkg"
 
 - name: Import RPM repository tasks
   ansible.builtin.import_tasks: rpm_repos.yml
