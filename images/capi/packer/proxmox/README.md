@@ -32,4 +32,6 @@ export PROXMOX_TOKEN="xxxxx-xxxx-xxxx-xxxx-xxxxxxxxxxxxxxxx"
 export PROXMOX_NODE="pve1"
 export PROXMOX_ISO_POOL="local"
 export PROXMOX_BRIDGE="vmbr1"
+# export PROXMOX_VLAN="100"  # Optional. Use the VLAN ID for your network.
 export PROXMOX_STORAGE_POOL="ceph_pool"
+```

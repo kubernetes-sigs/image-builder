@@ -5,6 +5,7 @@
 - A Proxmox cluster
 - Set environment variables for `PROXMOX_URL`, `PROXMOX_USERNAME`, `PROXMOX_TOKEN`, `PROXMOX_NODE`
 - Set optional environment variables `PROXMOX_ISO_POOL`, `PROXMOX_BRIDGE`, `PROXMOX_STORAGE_POOL` to override the default values
+- If the build VM needs a VLAN tag, set `PROXMOX_VLAN` to the VLAN ID.
 
 ## Networking Requirements
 
@@ -96,6 +97,7 @@ export PROXMOX_TOKEN=<TOKEN_ID>
 export PROXMOX_NODE="pve"
 export PROXMOX_ISO_POOL="local"
 export PROXMOX_BRIDGE="vmbr0"
+# export PROXMOX_VLAN="100"  # Optional. Use the VLAN ID for your network.
 export PROXMOX_STORAGE_POOL="local-lvm"
 ```
 
