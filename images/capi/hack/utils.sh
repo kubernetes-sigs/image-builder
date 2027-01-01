@@ -14,8 +14,8 @@
 # See the License for the specific language governing permissions and
 # limitations under the License.
 
-# Note: ansible-core v2.18 supports Python 3.11-3.13.
-_version_ansible_core="2.18.18"
+# Note: ansible-core v2.19 supports controller Python 3.11-3.13.
+_version_ansible_core="2.19.15"
 
 case "${OSTYPE}" in
 linux*)

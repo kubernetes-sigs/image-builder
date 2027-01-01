@@ -8,7 +8,7 @@ The Image Builder can be used to build images intended for use with Kubernetes [
 
 - [Packer](https://www.packer.io/intro/getting-started/install.html) version `1.9.5` (the default pinned by `hack/ensure-packer.sh`; see [Packer version and Bring Your Own Packer](./packer.md) to use a different version)
 - [Goss plugin for Packer](https://github.com/YaleUniversity/packer-provisioner-goss) version >= 1.2.0
-- [Ansible](http://docs.ansible.com/ansible/latest/intro_installation.html) version >= 2.10.0
+- [ansible-core](https://docs.ansible.com/ansible/latest/installation_guide/intro_installation.html) at or above the version pinned in `images/capi/hack/utils.sh`
 
 If any needed binaries are not present, they can be installed to `images/capi/.bin` with the `make deps` command. This directory will need to be added to your `$PATH`.
 
@@ -28,7 +28,7 @@ the settings themselves are in the
 |---------|---------------|----------------------|
 | [`GALAXY_SERVER`](https://docs.ansible.com/ansible/latest/reference_appendices/config.html#galaxy-server): default Galaxy server URL, ignored once `server_list` is set | `[galaxy] server` | `ANSIBLE_GALAXY_SERVER` |
 | [`GALAXY_SERVER_LIST`](https://docs.ansible.com/ansible/latest/reference_appendices/config.html#galaxy-server-list): named servers to query, in resolution order | `[galaxy] server_list` | `ANSIBLE_GALAXY_SERVER_LIST` |
-| [Per-server keys](https://docs.ansible.com/ansible/latest/collections_guide/collections_installing.html#configuring-the-ansible-galaxy-client): `url`, `token`, `username`, `password`, `auth_url`, `client_id`, `validate_certs`, `timeout` | `[galaxy_server.<name>]` | `ANSIBLE_GALAXY_SERVER_<NAME>_URL`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, ... |
+| [Per-server keys](https://docs.ansible.com/ansible/latest/collections_guide/collections_installing.html#configuring-the-ansible-galaxy-client): `url`, `token`, `username`, `password`, `auth_url`, `client_id`, `client_secret`, `validate_certs`, `timeout` | `[galaxy_server.<name>]` | `ANSIBLE_GALAXY_SERVER_<NAME>_URL`, `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`, ... |
 | [`GALAXY_IGNORE_CERTS`](https://docs.ansible.com/ansible/latest/reference_appendices/config.html#galaxy-ignore-certs): do not validate TLS certificates | `[galaxy] ignore_certs` | `ANSIBLE_GALAXY_IGNORE` |
 | [`GALAXY_SERVER_TIMEOUT`](https://docs.ansible.com/ansible/latest/reference_appendices/config.html#galaxy-server-timeout): default API timeout in seconds | `[galaxy] server_timeout` | `ANSIBLE_GALAXY_SERVER_TIMEOUT` |
 | [`GALAXY_TOKEN_PATH`](https://docs.ansible.com/ansible/latest/reference_appendices/config.html#galaxy-token-path): local access token file for the default server | `[galaxy] token_path` | `ANSIBLE_GALAXY_TOKEN_PATH` |
@@ -67,9 +67,8 @@ A few things worth knowing:
   `ANSIBLE_GALAXY_SERVER_<NAME>_TOKEN`; `ANSIBLE_GALAXY_TOKEN_PATH` applies only
   to the default `server`. `--token` (`--api-key`) would expose tokens in the
   process arguments, and it is ignored for servers defined in `server_list`.
-* ansible-core 2.19 and later also accept
-  `ANSIBLE_GALAXY_SERVER_<NAME>_CLIENT_SECRET` for a Keycloak service account;
-  the pinned 2.18 version does not support this setting.
+* For a Keycloak service account, ansible-core also accepts
+  `ANSIBLE_GALAXY_SERVER_<NAME>_CLIENT_SECRET`.
 * The GCE CI scripts forward every `ANSIBLE_*` variable to the unprivileged
   user that runs the build.
 
