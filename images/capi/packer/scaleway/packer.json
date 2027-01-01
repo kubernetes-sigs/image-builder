@@ -111,6 +111,6 @@
     "project_id": "{{env `SCW_PROJECT_ID`}}",
     "root_volume_type": "sbs_volume",
     "secret_key": "{{env `SCW_SECRET_KEY`}}",
-    "zone": "fr-par-1"
+    "zone": "{{env `SCW_DEFAULT_ZONE`}}"
   }
 }
